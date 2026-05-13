@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GeoFence Pro - Geofencing & Push Notification</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        :root {
+            --primary: #6C63FF;
+            --primary-dark: #5A52D5;
+            --success: #00C853;
+            --danger: #FF1744;
+            --warning: #FF9100;
+            --bg-dark: #1a1a2e;
+            --bg-card: #16213e;
+            --bg-card-2: #0f3460;
+            --text: #e0e0e0;
+            --text-muted: #8892b0;
+            --border: #2a2a4a;
+            --radius: 12px;
+            --shadow: 0 8px 32px rgba(0,0,0,0.3);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* HEADER */
+        .header {
+            background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-card-2) 100%);
+            padding: 16px 24px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid var(--border);
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+            backdrop-filter: blur(20px);
+        }
+
+        .header h1 {
+            font-size: 1.4rem;
+            background: linear-gradient(135deg, #6C63FF, #00C853);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .status-dot {
+            width: 10px; height: 10px;
+            border-radius: 50%;
+            background: var(--danger);
+            animation: pulse 2s infinite;
+        }
+
+        .status-dot.active { background: var(--success); }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.3); }
+        }
+
+        /* BUTTONS */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: var(--radius);
+            cursor: pointer;
+            font-size: 0.9rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+            color: white;
+            box-shadow: 0 4px 15px rgba(108, 99, 255, 0.4);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(108, 99, 255, 0.6);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, var(--success), #00A844);
+            color: white;
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, var(--danger), #D50000);
+            color: white;
+        }
+
+        .btn-warning {
+            background: linear-gradient(135deg, var(--warning), #E65100);
+            color: white;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 2px solid var(--primary);
+            color: var(--primary);
+        }
+
+        .btn-outline:hover {
+            background: var(--primary);
+            color: white;
+        }
+
+        .btn-sm {
+            padding: 6px 14px;
+            font-size: 0.8rem;
+        }
+
+        /* LAYOUT */
+        .app-container {
+            display: flex;
+            height: calc(100vh - 65px);
+        }
+
+        /* SIDEBAR */
+        .sidebar {
+            width: 380px;
+            background: var(--bg-card);
+            border-right: 1px solid var(--border);
+            overflow-y: auto;
+            flex-shrink: 0;
+            transition: transform 0.3s ease;
+        }
+
+        .sidebar-section {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sidebar-section h3 {
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+        }
+
+        /* LOCATION INFO */
+        .location-info {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .info-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 12px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+        }
+
+        .info-label {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .info-value {
+            font-size: 0.85rem;
+            font-weight: 600;
+            font-family: 'Courier New', monospace;
+        }
+
+        /* FORM */
+        .form-group {
+            margin-bottom: 14px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+
+        .form-control {
+            width: 100%;
+            padding: 10px 14px;
+            background: rgba(255,255,255,0.05);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            color: var(--text);
+            font-size: 0.9rem;
+            transition: border-color 0.3s;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(108, 99, 255, 0.2);
+        }
+
+        select.form-control {
+            cursor: pointer;
+        }
+
+        .form-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        /* GEOFENCE LIST */
+        .fence-list {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .fence-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            transition: all 0.3s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .fence-card::before {
+            content: '';
+            position: absolute;
+            left: 0; top: 0; bottom: 0;
+            width: 4px;
+            border-radius: 4px 0 0 4px;
+        }
+
+        .fence-card.zone-entry::before { background: var(--success); }
+        .fence-card.zone-exit::before { background: var(--warning); }
+        .fence-card.zone-both::before { background: var(--primary); }
+
+        .fence-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+
+        .fence-name {
+            font-weight: 700;
+            font-size: 0.95rem;
+        }
+
+        .fence-badge {
+            padding: 3px 8px;
+            border-radius: 20px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-entry { background: rgba(0,200,83,0.2); color: var(--success); }
+        .badge-exit { background: rgba(255,145,0,0.2); color: var(--warning); }
+        .badge-both { background: rgba(108,99,255,0.2); color: var(--primary); }
+
+        .fence-details {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 4px;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .fence-actions {
+            display: flex;
+            gap: 6px;
+            margin-top: 10px;
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 30px 20px;
+            color: var(--text-muted);
+        }
+
+        .empty-state .icon {
+            font-size: 3rem;
+            margin-bottom: 10px;
+        }
+
+        /* NOTIFICATIONS LOG */
+        .notif-log {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+
+        .notif-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px;
+            background: rgba(255,255,255,0.03);
+            border-radius: 8px;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-20px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .notif-icon {
+            font-size: 1.2rem;
+            flex-shrink: 0;
+        }
+
+        .notif-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .notif-title {
+            font-weight: 600;
+            font-size: 0.85rem;
+        }
+
+        .notif-time {
+            font-size: 0.72rem;
+            color: var(--text-muted);
+        }
+
+        /* MAP */
+        .map-container {
+            flex: 1;
+            position: relative;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            z-index: 999;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .map-overlay .btn {
+            box-shadow: var(--shadow);
+        }
+
+        /* TRACKING INDICATOR */
+        .tracking-bar {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 999;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 30px;
+            padding: 10px 24px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(20px);
+        }
+
+        .tracking-bar .status-dot {
+            width: 8px; height: 8px;
+        }
+
+        .tracking-text {
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        /* MODAL */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-overlay.active { display: flex; }
+
+        .modal {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 450px;
+            width: 90%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.5);
+            animation: modalIn 0.3s ease;
+        }
+
+        @keyframes modalIn {
+            from { opacity: 0; transform: scale(0.9) translateY(20px); }
+            to { opacity: 1; transform: scale(1) translateY(0); }
+        }
+
+        .modal h2 {
+            margin-bottom: 20px;
+            font-size: 1.2rem;
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            justify-content: flex-end;
+        }
+
+        /* TOAST */
+        .toast-container {
+            position: fixed;
+            top: 80px;
+            right: 20px;
+            z-index: 3000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .toast {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px 20px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: var(--shadow);
+            animation: toastIn 0.4s ease, toastOut 0.4s ease 3.6s forwards;
+            min-width: 300px;
+        }
+
+        @keyframes toastIn {
+            from { opacity: 0; transform: translateX(100px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        @keyframes toastOut {
+            from { opacity: 1; transform: translateX(0); }
+            to { opacity: 0; transform: translateX(100px); }
+        }
+
+        /* SCROLLBAR */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+        /* LEAFLET CUSTOM */
+        .leaflet-container {
+            background: var(--bg-dark) !important;
+        }
+
+        .custom-marker {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pulse-marker {
+            width: 20px; height: 20px;
+            background: var(--primary);
+            border: 3px solid white;
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(108, 99, 255, 0.6);
+            animation: pulse 2s infinite;
+        }
+
+        /* RESPONSIVE */
+        @media (max-width: 768px) {
+            .app-container {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                max-height: 45vh;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+            .map-container {
+                height: 55vh;
+            }
+        }
+
+        /* Toggle Switch */
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .toggle {
+            width: 48px; height: 26px;
+            background: var(--border);
+            border-radius: 13px;
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+
+        .toggle.active {
+            background: var(--success);
+        }
+
+        .toggle::after {
+            content: '';
+            position: absolute;
+            width: 20px; height: 20px;
+            background: white;
+            border-radius: 50%;
+            top: 3px; left: 3px;
+            transition: transform 0.3s;
+        }
+
+        .toggle.active::after {
+            transform: translateX(22px);
+        }
+
+        .speed-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 4px 10px;
+            background: rgba(108,99,255,0.15);
+            border-radius: 20px;
+            font-size: 0.8rem;
+            color: var(--primary);
+        }
+
+        .fence-card .status-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 0.75rem;
+            margin-top: 6px;
+        }
+
+        .fence-card .status-indicator.inside {
+            color: var(--success);
+        }
+
+        .fence-card .status-indicator.outside {
+            color: var(--text-muted);
+        }
+    </style>
+</head>
+<body>
+
+    <!-- HEADER -->
+    <header class="header">
+        <h1>🌍 GeoFence Pro</h1>
+        <div class="header-actions">
+            <div class="speed-indicator" id="accuracyBadge">📍 Akurasi: -</div>
+            <div class="status-dot" id="trackingDot"></div>
+            <span style="font-size:0.8rem; color: var(--text-muted);" id="trackingStatus">Tracking Off</span>
+            <button class="btn btn-primary btn-sm" onclick="toggleTracking()" id="trackingBtn">▶ Mulai</button>
+        </div>
+    </header>
+
+    <!-- APP CONTAINER -->
+    <div class="app-container">
+
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+
+            <!-- Lokasi Saat Ini -->
+            <div class="sidebar-section">
+                <h3>📍 Lokasi Saat Ini</h3>
+                <div class="location-info">
+                    <div class="info-row">
+                        <span class="info-label">Latitude</span>
+                        <span class="info-value" id="currentLat">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Longitude</span>
+                        <span class="info-value" id="currentLng">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Akurasi</span>
+                        <span class="info-value" id="currentAccuracy">-</span>
+                    </div>
+                    <div class="info-row">
+                        <span class="info-label">Terakhir Update</span>
+                        <span class="info-value" id="lastUpdate">-</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Buat Geofence Baru -->
+            <div class="sidebar-section">
+                <h3>➕ Buat Geofence</h3>
+                <div class="form-group">
+                    <label>Nama Zona</label>
+                    <input type="text" class="form-control" id="fenceName" placeholder="Contoh: Kantor, Rumah, Sekolah...">
+                </div>
+                <div class="form-group">
+                    <label>Mode Notifikasi</label>
+                    <select class="form-control" id="fenceMode">
+                        <option value="both">🔔 Masuk & Keluar</option>
+                        <option value="entry">🟢 Hanya Masuk</option>
+                        <option value="exit">🔴 Hanya Keluar</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Pesan Kustom (opsional)</label>
+                    <input type="text" class="form-control" id="fenceMessage" placeholder="Anda memasuki area Kantor">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Radius (meter)</label>
+                        <input type="number" class="form-control" id="fenceRadius" value="200" min="50" max="5000">
+                    </div>
+                    <div class="form-group">
+                        <label>Warna</label>
+                        <select class="form-control" id="fenceColor">
+                            <option value="#6C63FF">🟣 Ungu</option>
+                            <option value="#00C853">🟢 Hijau</option>
+                            <option value="#FF1744">🔴 Merah</option>
+                            <option value="#FF9100">🟠 Oranye</option>
+                            <option value="#00B0FF">🔵 Biru</option>
+                            <option value="#FFEA00">🟡 Kuning</option>
+                        </select>
+                    </div>
+                </div>
+                <div style="display: flex; gap: 8px;">
+                    <button class="btn btn-primary" style="flex:1" onclick="createFenceAtCurrent()">📍 Di Lokasi Saya</button>
+                    <button class="btn btn-outline" style="flex:1" onclick="enableMapClick()">🗺️ Klik di Peta</button>
+                </div>
+            </div>
+
+            <!-- Daftar Geofence -->
+            <div class="sidebar-section">
+                <h3>📋 Geofence Aktif (<span id="fenceCount">0</span>)</h3>
+                <div class="fence-list" id="fenceList">
+                    <div class="empty-state">
+                        <div class="icon">🗺️</div>
+                        <p>Belum ada geofence.<br>Buat zona baru untuk mulai monitoring.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Log Notifikasi -->
+            <div class="sidebar-section">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+                    <h3 style="margin-bottom:0">🔔 Log Notifikasi</h3>
+                    <button class="btn btn-sm btn-outline" onclick="clearNotifLog()">Hapus</button>
+                </div>
+                <div class="notif-log" id="notifLog">
+                    <div class="empty-state" style="padding: 15px;">
+                        <p style="font-size: 0.8rem;">Belum ada notifikasi.</p>
+                    </div>
+                </div>
+            </div>
+
+        </aside>
+
+        <!-- MAP -->
+        <div class="map-container">
+            <div id="map"></div>
+
+            <div class="map-overlay">
+                <button class="btn btn-sm btn-primary" onclick="goToMyLocation()" title="Ke lokasi saya">📍 Lokasi Saya</button>
+                <button class="btn btn-sm btn-warning" onclick="simulateMovement()" title="Simulasi bergerak">🏃 Simulasi</button>
+                <button class="btn btn-sm btn-danger" onclick="clearAllFences()" title="Hapus semua">🗑️ Hapus Semua</button>
+            </div>
+
+            <div class="tracking-bar" id="trackingBar" style="display: none;">
+                <div class="status-dot active"></div>
+                <span class="tracking-text" id="trackingBarText">Monitoring aktif — 0 geofence</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL KONFIRMASI -->
+    <div class="modal-overlay" id="confirmModal">
+        <div class="modal">
+            <h2 id="modalTitle">Konfirmasi</h2>
+            <p id="modalMessage" style="color: var(--text-muted); font-size: 0.9rem;"></p>
+            <div class="modal-actions">
+                <button class="btn btn-outline" onclick="closeModal()">Batal</button>
+                <button class="btn btn-danger" id="modalConfirmBtn" onclick="confirmModalAction()">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOAST CONTAINER -->
+    <div class="toast-container" id="toastContainer"></div>
+
+    <script>
+        // =============================================
+        //  STATE MANAGEMENT
+        // =============================================
+        const state = {
+            geofences: [],
+            notifications: [],
+            isTracking: false,
+            watchId: null,
+            currentLat: null,
+            currentLng: null,
+            currentAccuracy: null,
+            mapClickMode: false,
+            pendingFenceData: null,
+            prevStates: {},      // { fenceId: boolean (inside/outside) }
+            simInterval: null,
+            simStep: 0,
+        };
+
+        // =============================================
+        //  MAP SETUP
+        // =============================================
+        const map = L.map('map', {
+            zoomControl: false,
+            attributionControl: true
+        }).setView([-6.2088, 106.8456], 13);
+
+        // Dark map tiles
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '© OpenStreetMap © CARTO',
+            maxZoom: 19
+        }).addTo(map);
+
+        L.control.zoom({ position: 'bottomleft' }).addTo(map);
+
+        // User marker
+        let userMarker = null;
+        let userCircle = null;
+
+        // =============================================
+        //  LOAD FROM LOCAL STORAGE
+        // =============================================
+        function loadState() {
+            try {
+                const saved = localStorage.getItem('geofence_pro_data');
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    state.geofences = data.geofences || [];
+                    state.notifications = data.notifications || [];
+                }
+            } catch(e) { console.log('Load error', e); }
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem('geofence_pro_data', JSON.stringify({
+                    geofences: state.geofences,
+                    notifications: state.notifications.slice(0, 50)
+                }));
+            } catch(e) { console.log('Save error', e); }
+        }
+
+        // =============================================
+        //  MAP CLICK TO CREATE FENCE
+        // =============================================
+        function enableMapClick() {
+            state.mapClickMode = !state.mapClickMode;
+
+            if (state.mapClickMode) {
+                map.getContainer().style.cursor = 'crosshair';
+                showToast('🗺️ Klik di peta untuk menempatkan geofence', 'info');
+            } else {
+                map.getContainer().style.cursor = '';
+            }
+        }
+
+        map.on('click', function(e) {
+            if (!state.mapClickMode) return;
+
+            state.pendingFenceData = {
+                lat: e.latlng.lat,
+                lng: e.latlng.lng
+            };
+
+            state.mapClickMode = false;
+            map.getContainer().style.cursor = '';
+
+            // Show modal to input name
+            document.getElementById('modalTitle').textContent = '🎯 Buat Geofence di Titik Ini';
+            document.getElementById('modalMessage').textContent =
+                `Koordinat: ${e.latlng.lat.toFixed(5)}, ${e.latlng.lng.toFixed(5)}`;
+            document.getElementById('confirmModal').classList.add('active');
+
+            // Change modal behavior for this case
+            document.getElementById('modalConfirmBtn').textContent = '✅ Buat Disini';
+            document.getElementById('modalConfirmBtn').className = 'btn btn-success';
+            document.getElementById('modalConfirmBtn').onclick = function() {
+                createFenceAtPoint(state.pendingFenceData.lat, state.pendingFenceData.lng);
+                closeModal();
+            };
+        });
+
+        // =============================================
+        //  CREATE GEOFENCE
+        // =============================================
+        function createFenceAtCurrent() {
+            if (state.currentLat === null) {
+                showToast('⚠️ Lokasi belum tersedia. Aktifkan tracking dulu.', 'warning');
+                return;
+            }
+            createFenceAtPoint(state.currentLat, state.currentLng);
+        }
+
+        function createFenceAtPoint(lat, lng) {
+            const name = document.getElementById('fenceName').value.trim();
+            if (!name) {
+                showToast('⚠️ Masukkan nama zona terlebih dahulu!', 'warning');
+                return;
+            }
+
+            const radius = parseInt(document.getElementById('fenceRadius').value) || 200;
+            const mode = document.getElementById('fenceMode').value;
+            const message = document.getElementById('fenceMessage').value.trim();
+            const color = document.getElementById('fenceColor').value;
+
+            const fence = {
+                id: Date.now().toString(),
+                name,
+                lat,
+                lng,
+                radius,
+                mode,
+                message,
+                color,
+                createdAt: new Date().toISOString(),
+                active: true
+            };
+
+            state.geofences.push(fence);
+            state.prevStates[fence.id] = null; // unknown state
+
+            saveState();
+            renderFences();
+            renderFenceOnMap(fence);
+
+            // Reset form
+            document.getElementById('fenceName').value = '';
+            document.getElementById('fenceMessage').value = '';
+
+            showToast(`✅ Geofence "${name}" berhasil dibuat!`, 'success');
+
+            // Request notification permission
+            requestNotificationPermission();
+        }
+
+        // =============================================
+        //  RENDER FENCES ON MAP
+        // =============================================
+        function renderFenceOnMap(fence) {
+            // Circle
+            const circle = L.circle([fence.lat, fence.lng], {
+                radius: fence.radius,
+                color: fence.color,
+                fillColor: fence.color,
+                fillOpacity: 0.15,
+                weight: 2,
+                dashArray: '8, 4'
+            }).addTo(map);
+
+            // Label
+            const label = L.marker([fence.lat, fence.lng], {
+                icon: L.divIcon({
+                    className: 'fence-label',
+                    html: `<div style="
+                        background: ${fence.color};
+                        color: white;
+                        padding: 3px 10px;
+                        border-radius: 20px;
+                        font-size: 11px;
+                        font-weight: 600;
+                        white-space: nowrap;
+                        text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+                        box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+                    ">${fence.name}</div>`,
+                    iconSize: [0, 0],
+                    iconAnchor: [0, 25]
+                })
+            }).addTo(map);
+
+            // Center dot
+            const dot = L.circleMarker([fence.lat, fence.lng], {
+                radius: 4,
+                color: fence.color,
+                fillColor: fence.color,
+                fillOpacity: 1,
+                weight: 2
+            }).addTo(map);
+
+            // Bind popup
+            circle.bindPopup(`
+                <div style="font-family: sans-serif; min-width: 180px;">
+                    <strong style="font-size: 14px;">${fence.name}</strong><br>
+                    <span style="color: #666; font-size: 12px;">
+                        📍 ${fence.lat.toFixed(5)}, ${fence.lng.toFixed(5)}<br>
+                        📏 Radius: ${fence.radius}m<br>
+                        🔔 Mode: ${fence.mode === 'both' ? 'Masuk & Keluar' : fence.mode === 'entry' ? 'Hanya Masuk' : 'Hanya Keluar'}
+                        ${fence.message ? '<br>💬 ' + fence.message : ''}
+                    </span>
+                </div>
+            `);
+
+            fence._mapObjects = { circle, label, dot };
+        }
+
+        function removeFenceFromMap(fence) {
+            if (fence._mapObjects) {
+                map.removeLayer(fence._mapObjects.circle);
+                map.removeLayer(fence._mapObjects.label);
+                map.removeLayer(fence._mapObjects.dot);
+            }
+        }
+
+        function clearMapFences() {
+            state.geofences.forEach(f => removeFenceFromMap(f));
+        }
+
+        function redrawAllFences() {
+            clearMapFences();
+            state.geofences.forEach(f => renderFenceOnMap(f));
+        }
+
+        // =============================================
+        //  RENDER FENCE LIST
+        // =============================================
+        function renderFences() {
+            const container = document.getElementById('fenceList');
+            document.getElementById('fenceCount').textContent = state.geofences.length;
+
+            if (state.geofences.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="icon">🗺️</div>
+                        <p>Belum ada geofence.<br>Buat zona baru untuk mulai monitoring.</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = state.geofences.map(fence => {
+                const prevState = state.prevStates[fence.id];
+                const isInside = prevState === true;
+                const statusClass = isInside ? 'inside' : 'outside';
+                const statusText = prevState === null ? '⏳ Menunggu...' : (isInside ? '🟢 Di dalam zona' : '⚪ Di luar zona');
+                const modeLabel = fence.mode === 'both' ? 'both' : (fence.mode === 'entry' ? 'entry' : 'exit');
+                const badgeClass = modeLabel === 'both' ? 'badge-both' : (modeLabel === 'entry' ? 'badge-entry' : 'badge-exit');
+                const modeText = modeLabel === 'both' ? 'Masuk & Keluar' : (modeLabel === 'entry' ? 'Hanya Masuk' : 'Hanya Keluar');
+                const zoneClass = `zone-${modeLabel}`;
+
+                return `
+                    <div class="fence-card ${zoneClass}">
+                        <div class="fence-card-header">
+                            <span class="fence-name">${fence.name}</span>
+                            <span class="fence-badge ${badgeClass}">${modeText}</span>
+                        </div>
+                        <div class="fence-details">
+                            <span>📏 ${fence.radius}m</span>
+                            <span>📍 ${fence.lat.toFixed(4)}, ${fence.lng.toFixed(4)}</span>
+                        </div>
+                        ${fence.message ? `<div style="font-size:0.78rem; color: var(--text-muted); margin-top:6px;">💬 ${fence.message}</div>` : ''}
+                        <div class="status-indicator ${statusClass}">${statusText}</div>
+                        <div class="fence-actions">
+                            <button class="btn btn-sm btn-outline" onclick="focusFence('${fence.id}')">🔍 Fokus</button>
+                            <button class="btn btn-sm btn-outline" onclick="toggleFence('${fence.id}')">${fence.active ? '⏸️ Pause' : '▶️ Aktif'}</button>
+                            <button class="btn btn-sm btn-danger" onclick="deleteFence('${fence.id}')">🗑️</button>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        // =============================================
+        //  FENCE ACTIONS
+        // =============================================
+        function focusFence(id) {
+            const fence = state.geofences.find(f => f.id === id);
+            if (fence && fence._mapObjects) {
+                map.fitBounds(fence._mapObjects.circle.getBounds(), { padding: [50, 50] });
+            }
+        }
+
+        function toggleFence(id) {
+            const fence = state.geofences.find(f => f.id === id);
+            if (fence) {
+                fence.active = !fence.active;
+                state.prevStates[id] = null;
+                saveState();
+                renderFences();
+                showToast(fence.active ? `▶️ "${fence.name}" diaktifkan` : `⏸️ "${fence.name}" di-pause`, 'info');
+            }
+        }
+
+        function deleteFence(id) {
+            const fence = state.geofences.find(f => f.id === id);
+            if (fence) {
+                document.getElementById('modalTitle').textContent = '🗑️ Hapus Geofence';
+                document.getElementById('modalMessage').textContent = `Yakin ingin menghapus "${fence.name}"?`;
+                document.getElementById('confirmModal').classList.add('active');
+                document.getElementById('modalConfirmBtn').textContent = '🗑️ Hapus';
+                document.getElementById('modalConfirmBtn').className = 'btn btn-danger';
+                document.getElementById('modalConfirmBtn').onclick = function() {
+                    removeFenceFromMap(fence);
+                    state.geofences = state.geofences.filter(f => f.id !== id);
+                    delete state.prevStates[id];
+                    saveState();
+                    renderFences();
+                    updateTrackingBar();
+                    closeModal();
+                    showToast(`🗑️ "${fence.name}" dihapus`, 'info');
+                };
+            }
+        }
+
+        function clearAllFences() {
+            if (state.geofences.length === 0) {
+                showToast('⚠️ Tidak ada geofence untuk dihapus', 'warning');
+                return;
+            }
+            document.getElementById('modalTitle').textContent = '🗑️ Hapus Semua Geofence';
+            document.getElementById('modalMessage').textContent =
+                `Yakin ingin menghapus semua ${state.geofences.length} geofence?`;
+            document.getElementById('confirmModal').classList.add('active');
+            document.getElementById('modalConfirmBtn').textContent = '🗑️ Hapus Semua';
+            document.getElementById('modalConfirmBtn').className = 'btn btn-danger';
+            document.getElementById('modalConfirmBtn').onclick = function() {
+                clearMapFences();
+                state.geofences = [];
+                state.prevStates = {};
+                saveState();
+                renderFences();
+                updateTrackingBar();
+                closeModal();
+                showToast('🗑️ Semua geofence dihapus', 'info');
+            };
+        }
+
+        function closeModal() {
+            document.getElementById('confirmModal').classList.remove('active');
+        }
+
+        // =============================================
+        //  GEOLOCATION TRACKING
+        // =============================================
+        function toggleTracking() {
+            if (state.isTracking) {
+                stopTracking();
+            } else {
+                startTracking();
+            }
+        }
+
+        function startTracking() {
+            if (!navigator.geolocation) {
+                showToast('❌ Browser tidak mendukung Geolocation', 'error');
+                return;
+            }
+
+            state.isTracking = true;
+            document.getElementById('trackingDot').classList.add('active');
+            document.getElementById('trackingStatus').textContent = 'Tracking On';
+            document.getElementById('trackingBtn').innerHTML = '⏸ Stop';
+            document.getElementById('trackingBtn').className = 'btn btn-danger btn-sm';
+            document.getElementById('trackingBar').style.display = 'flex';
+
+            const options = {
+                enableHighAccuracy: true,
+                timeout: 15000,
+                maximumAge: 5000
+            };
+
+            state.watchId = navigator.geolocation.watchPosition(
+                onLocationUpdate,
+                onLocationError,
+                options
+            );
+
+            requestNotificationPermission();
+            showToast('📍 Tracking dimulai!', 'success');
+        }
+
+        function stopTracking() {
+            state.isTracking = false;
+            if (state.watchId !== null) {
+                navigator.geolocation.clearWatch(state.watchId);
+                state.watchId = null;
+            }
+            if (state.simInterval) {
+                clearInterval(state.simInterval);
+                state.simInterval = null;
+            }
+
+            document.getElementById('trackingDot').classList.remove('active');
+            document.getElementById('trackingStatus').textContent = 'Tracking Off';
+            document.getElementById('trackingBtn').innerHTML = '▶ Mulai';
+            document.getElementById('trackingBtn').className = 'btn btn-primary btn-sm';
+            document.getElementById('trackingBar').style.display = 'none';
+
+            showToast('⏸️ Tracking dihentikan', 'info');
+        }
+
+        function onLocationUpdate(position) {
+            const { latitude, longitude, accuracy } = position.coords;
+            state.currentLat = latitude;
+            state.currentLng = longitude;
+            state.currentAccuracy = accuracy;
+
+            // Update UI
+            document.getElementById('currentLat').textContent = latitude.toFixed(6);
+            document.getElementById('currentLng').textContent = longitude.toFixed(6);
+            document.getElementById('currentAccuracy').textContent = `±${accuracy.toFixed(0)}m`;
+            document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString('id-ID');
+            document.getElementById('accuracyBadge').textContent = `📍 Akurasi: ±${accuracy.toFixed(0)}m`;
+
+            // Update marker on map
+            updateUserMarker(latitude, longitude, accuracy);
+
+            // Check geofences
+            checkGeofences(latitude, longitude);
+
+            updateTrackingBar();
+        }
+
+        function onLocationError(error) {
+            let msg = 'Error lokasi';
+            switch(error.code) {
+                case 1: msg = 'Izin lokasi ditolak'; break;
+                case 2: msg = 'Lokasi tidak tersedia'; break;
+                case 3: msg = 'Timeout permintaan lokasi'; break;
+            }
+            showToast(`❌ ${msg}`, 'error');
+            console.error('Geolocation error:', error);
+        }
+
+        function updateUserMarker(lat, lng, accuracy) {
+            if (userMarker) {
+                userMarker.setLatLng([lat, lng]);
+            } else {
+                userMarker = L.marker([lat, lng], {
+                    icon: L.divIcon({
+                        className: 'custom-marker',
+                        html: '<div class="pulse-marker"></div>',
+                        iconSize: [20, 20],
+                        iconAnchor: [10, 10]
+                    }),
+                    zIndexOffset: 1000
+                }).addTo(map);
+
+                userMarker.bindPopup('<strong>📍 Lokasi Anda</strong>');
+            }
+
+            if (userCircle) {
+                userCircle.setLatLng([lat, lng]);
+                userCircle.setRadius(accuracy);
+            } else {
+                userCircle = L.circle([lat, lng], {
+                    radius: accuracy,
+                    color: '#6C63FF',
+                    fillColor: '#6C63FF',
+                    fillOpacity: 0.1,
+                    weight: 1
+                }).addTo(map);
+            }
+
+            // Pan map to user (only first time or if far)
+            if (!state._hasPanned) {
+                map.setView([lat, lng], 15);
+                state._hasPanned = true;
+            }
+        }
+
+        // =============================================
+        //  GEOFENCE CHECKING
+        // =============================================
+        function checkGeofences(lat, lng) {
+            const activeFences = state.geofences.filter(f => f.active);
+
+            activeFences.forEach(fence => {
+                const distance = haversineDistance(lat, lng, fence.lat, fence.lng);
+                const isInside = distance <= fence.radius;
+                const prevState = state.prevStates[fence.id];
+
+                // State changed?
+                if (prevState === null) {
+                    // First check — just store state, don't notify
+                    state.prevStates[fence.id] = isInside;
+                } else if (prevState !== isInside) {
+                    // State changed!
+                    const entered = isInside; // entering zone
+
+                    // Check mode
+                    if (fence.mode === 'both' ||
+                        (fence.mode === 'entry' && entered) ||
+                        (fence.mode === 'exit' && !entered)) {
+
+                        triggerNotification(fence, entered, distance);
+                    }
+
+                    state.prevStates[fence.id] = isInside;
+                }
+            });
+
+            renderFences(); // update status indicators
+        }
+
+        function triggerNotification(fence, entered, distance) {
+            const action = entered ? 'MEMASUKI' : 'KELUAR DARI';
+            const icon = entered ? '🟢' : '🔴';
+            const title = `${icon} ${action}: ${fence.name}`;
+            const body = fence.message ||
+                (entered
+                    ? `Anda memasuki zona "${fence.name}" (radius ${fence.radius}m)`
+                    : `Anda keluar dari zona "${fence.name}"`);
+
+            // Browser Notification
+            if (Notification.permission === 'granted') {
+                const notif = new Notification(title, {
+                    body: body,
+                    icon: '🌍',
+                    badge: '🌍',
+                    tag: fence.id + '-' + (entered ? 'in' : 'out'),
+                    requireInteraction: true,
+                    vibrate: [200, 100, 200]
+                });
+
+                notif.onclick = () => {
+                    window.focus();
+                    focusFence(fence.id);
+                    notif.close();
+                };
+            }
+
+            // In-app notification
+            addNotification(title, body, icon);
+
+            // Toast
+            showToast(`${icon} ${body}`, entered ? 'success' : 'warning');
+        }
+
+        function addNotification(title, body, icon) {
+            const notif = {
+                id: Date.now().toString(),
+                title,
+                body,
+                icon: icon || '🔔',
+                time: new Date().toISOString()
+            };
+
+            state.notifications.unshift(notif);
+            if (state.notifications.length > 50) state.notifications.pop();
+            saveState();
+            renderNotifications();
+        }
+
+        function renderNotifications() {
+            const container = document.getElementById('notifLog');
+
+            if (state.notifications.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state" style="padding: 15px;">
+                        <p style="font-size: 0.8rem;">Belum ada notifikasi.</p>
+                    </div>`;
+                return;
+            }
+
+            container.innerHTML = state.notifications.slice(0, 20).map(n => {
+                const time = new Date(n.time).toLocaleTimeString('id-ID');
+                return `
+                    <div class="notif-item">
+                        <span class="notif-icon">${n.icon}</span>
+                        <div class="notif-content">
+                            <div class="notif-title">${n.title}</div>
+                            <div style="font-size: 0.78rem; color: var(--text-muted);">${n.body}</div>
+                            <div class="notif-time">🕐 ${time}</div>
+                        </div>
+                    </div>`;
+            }).join('');
+        }
+
+        function clearNotifLog() {
+            state.notifications = [];
+            saveState();
+            renderNotifications();
+            showToast('🗑️ Log notifikasi dihapus', 'info');
+        }
+
+        // =============================================
+        //  HAVERSINE DISTANCE
+        // =============================================
+        function haversineDistance(lat1, lon1, lat2, lon2) {
+            const R = 6371000; // meters
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a =
+                Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+                Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+            return R * c;
+        }
+
+        function toRad(deg) {
+            return deg * Math.PI / 180;
+        }
+
+        // =============================================
+        //  NOTIFICATION PERMISSION
+        // =============================================
+        function requestNotificationPermission() {
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission().then(perm => {
+                    if (perm === 'granted') {
+                        showToast('🔔 Notifikasi browser diaktifkan!', 'success');
+                    } else {
+                        showToast('⚠️ Notifikasi ditolak oleh browser', 'warning');
+                    }
+                });
+            }
+        }
+
+        // =============================================
+        //  SIMULATE MOVEMENT (for testing)
+        // =============================================
+        function simulateMovement() {
+            if (state.geofences.length === 0) {
+                showToast('⚠️ Buat geofence dulu sebelum simulasi!', 'warning');
+                return;
+            }
+
+            if (state.simInterval) {
+                clearInterval(state.simInterval);
+                state.simInterval = null;
+                showToast('⏹️ Simulasi dihentikan', 'info');
+                return;
+            }
+
+            // Pick first active fence as target
+            const fence = state.geofences.find(f => f.active);
+            if (!fence) {
+                showToast('⚠️ Tidak ada geofence aktif!', 'warning');
+                return;
+            }
+
+            const startLat = fence.lat - (fence.radius * 3 / 111320); // ~3x radius away
+            const startLng = fence.lng;
+            const endLat = fence.lat + (fence.radius * 3 / 111320);
+            const steps = 60;
+            state.simStep = 0;
+
+            if (!state.isTracking) startTracking();
+
+            showToast(`🏃 Simulasi: bergerak melewati "${fence.name}"`, 'info');
+
+            state.simInterval = setInterval(() => {
+                state.simStep++;
+                const progress = state.simStep / steps;
+
+                // Arc movement
+                const lat = startLat + (endLat - startLat) * progress;
+                const lngOffset = Math.sin(progress * Math.PI) * (fence.radius * 2.5 / (111320 * Math.cos(toRad(fence.lat))));
+                const lng = startLng + lngOffset;
+
+                const accuracy = 10 + Math.random() * 5;
+
+                onLocationUpdate({
+                    coords: { latitude: lat, longitude: lng, accuracy }
+                });
+
+                if (state.simStep >= steps) {
+                    clearInterval(state.simInterval);
+                    state.simInterval = null;
+                    showToast('🏁 Simulasi selesai!', 'info');
+                }
+            }, 1000);
+        }
+
+        // =============================================
+        //  UTILITY FUNCTIONS
+        // =============================================
+        function goToMyLocation() {
+            if (state.currentLat !== null) {
+                map.setView([state.currentLat, state.currentLng], 16);
+            } else {
+                showToast('⚠️ Lokasi belum tersedia. Aktifkan tracking.', 'warning');
+            }
+        }
+
+        function updateTrackingBar() {
+            const activeCount = state.geofences.filter(f => f.active).length;
+            document.getElementById('trackingBarText').textContent =
+                `Monitoring aktif — ${activeCount} geofence | ${state.currentLat ? 'GPS Aktif' : 'Menunggu GPS...'}`;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = 'toast';
+
+            const colors = {
+                success: 'var(--success)',
+                error: 'var(--danger)',
+                warning: 'var(--warning)',
+                info: 'var(--primary)'
+            };
+
+            toast.style.borderLeft = `4px solid ${colors[type] || colors.info}`;
+            toast.innerHTML = `<span style="font-size: 0.85rem;">${message}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                if (toast.parentNode) toast.parentNode.removeChild(toast);
+            }, 4000);
+        }
+
+        // =============================================
+        //  REGISTER SERVICE WORKER (for background push)
+        // =============================================
+        if ('serviceWorker' in navigator) {
+            // We'll create a minimal SW inline via blob
+            const swCode = `
+                self.addEventListener('install', e => { self.skipWaiting(); });
+                self.addEventListener('activate', e => { self.clients.claim(); });
+                self.addEventListener('push', function(e) {
+                    const data = e.data ? e.data.json() : {};
+                    self.registration.showNotification(data.title || 'GeoFence Pro', {
+                        body: data.body || 'Geofence event detected',
+                        icon: '🌍',
+                        badge: '🌍',
+                        vibrate: [200, 100, 200]
+                    });
+                });
+                self.addEventListener('notificationclick', function(e) {
+                    e.notification.close();
+                    e.waitUntil(clients.openWindow('/'));
+                });
+            `;
+
+            const blob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(blob);
+
+            navigator.serviceWorker.register(swUrl).then(reg => {
+                console.log('Service Worker registered');
+            }).catch(err => {
+                console.log('SW registration skipped (expected for blob URLs in some browsers)');
+            });
+        }
+
+        // =============================================
+        //  INITIALIZE
+        // =============================================
+        function init() {
+            loadState();
+            redrawAllFences();
+            renderNotifications();
+            renderFences();
+
+            // Try to get initial position
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        onLocationUpdate(pos);
+                    },
+                    () => {
+                        console.log('Initial position unavailable');
+                    },
+                    { enableHighAccuracy: true, timeout: 10000 }
+                );
+            }
+
+            // Restore previous states
+            state.geofences.forEach(f => {
+                if (state.prevStates[f.id] === undefined) {
+                    state.prevStates[f.id] = null;
+                }
+            });
+
+            console.log('🌍 GeoFence Pro initialized!');
+        }
+
+        init();
+    </script>
+</body>
+</html>
